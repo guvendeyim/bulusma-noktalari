@@ -11,7 +11,6 @@
 set -eu
 cd "$(dirname "$0")/.."
 PY=${PY:-.venv/bin/python}
-URL=https://download.geofabrik.de/europe/turkey-latest.osm.pbf
 OUT=data/yeni
 mkdir -p "$OUT"
 
@@ -19,11 +18,7 @@ if [ $# -ge 1 ]; then
   PBF=$1
 else
   PBF=$OUT/turkey-latest.osm.pbf
-  curl -fL -o "$PBF" "$URL"
-  curl -fsL -o "$PBF.md5" "$URL.md5"
-  BEKLENEN=$(cut -d' ' -f1 "$PBF.md5")
-  GELEN=$( (md5sum "$PBF" 2>/dev/null || md5 -r "$PBF") | cut -d' ' -f1)
-  [ "$BEKLENEN" = "$GELEN" ] || { echo "MD5 tutmuyor: indirme bozuk" >&2; exit 1; }
+  python3 tools/download_dump.py "$PBF"
 fi
 
 # Sürüm = dökümün OSM durum tarihi (dosya başlığındaki osmosis_replication_timestamp).
@@ -31,6 +26,11 @@ TARIH=$("$PY" -c 'import osmium, sys
 h = osmium.io.Reader(sys.argv[1], osmium.osm.osm_entity_bits.NOTHING).header()
 print(h.get("osmosis_replication_timestamp", "")[:10])' "$PBF")
 [ -n "$TARIH" ] || TARIH=$(date +%F)
+YAYIN=$(python3 -c 'import json; print(json.load(open("docs/manifest.json"))["surum"])')
+[ "$TARIH" \> "$YAYIN" ] || [ "$TARIH" = "$YAYIN" ] || {
+  echo "Döküm ($TARIH) yayındaki veriden ($YAYIN) eski; güncelleme yapılmadı." >&2
+  exit 1
+}
 echo "Döküm tarihi: $TARIH"
 
 "$PY" tools/osm_extract.py "$PBF" "$OUT/bulusma_onerileri.sqlite"
@@ -39,7 +39,6 @@ python3 tools/build_package.py "$OUT/bulusma_onerileri.sqlite" "$OUT/paket" "$TA
   "$(python3 -c 'import json; print(json.load(open("docs/manifest.json"))["min_m2"])')"
 
 RAPOR=data/rapor-$TARIH.txt
-YAYIN=$(python3 -c 'import json; print(json.load(open("docs/manifest.json"))["surum"])')
 python3 tools/compare.py docs "$OUT/paket" > "$RAPOR" && FARK=0 || FARK=$?
 cat "$RAPOR"
 [ "$FARK" -le 1 ] || { echo "Karşılaştırma başarısız" >&2; exit 1; }

@@ -34,7 +34,7 @@ Koordinat sırası GeoJSON kuralıyla **boylam, enlem**dir. `ad` boş (`null`) o
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install osmium shapely pyproj
-mkdir -p data && curl -L -o data/turkey-latest.osm.pbf https://download.geofabrik.de/europe/turkey-latest.osm.pbf
+mkdir -p data && python3 tools/download_dump.py data/turkey-latest.osm.pbf
 .venv/bin/python tools/osm_extract.py data/turkey-latest.osm.pbf data/bulusma_onerileri.sqlite
 python3 tools/build_package.py data/bulusma_onerileri.sqlite docs <dokum-tarihi>
 ```
@@ -45,7 +45,11 @@ python3 tools/build_package.py data/bulusma_onerileri.sqlite docs <dokum-tarihi>
 sh tools/check_update.sh
 ```
 
-Son dökümü `data/yeni/` altına indirir, paketi oraya üretir ve `tools/compare.py` ile yayındaki `docs/`
+Geofabrik son döküm için 404 döndürürse en fazla üç önceki gün denenir ve kullanılan döküm açıkça belirtilir.
+İndirme tarihli dosyanın MD5 değeriyle doğrulanır; yarım indirmeler temizlenir. Yayındaki veriden eski
+bir dökümle güncelleme yapılmaz.
+
+Son erişilebilir dökümü `data/yeni/` altına indirir, paketi oraya üretir ve `tools/compare.py` ile yayındaki `docs/`
 paketiyle karşılaştırır. Fark varsa `docs/` yeni paketle değiştirilir; fark yoksa yalnızca
 `docs/manifest.json` içindeki `kontrol` tarihi güncellenir. Ardından `data/yeni/` silinir, rapor
 `data/rapor-<döküm tarihi>.txt` olarak kalır ve [`KONTROLLER.md`](KONTROLLER.md) dosyasına bir satır eklenir.
