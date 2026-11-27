@@ -53,7 +53,11 @@ Son erişilebilir dökümü `data/yeni/` altına indirir, paketi oraya üretir v
 paketiyle karşılaştırır. Fark varsa `docs/` yeni paketle değiştirilir; fark yoksa yalnızca
 `docs/manifest.json` içindeki `kontrol` tarihi güncellenir. Ardından `data/yeni/` silinir, rapor
 `data/rapor-<döküm tarihi>.txt` olarak kalır ve [`KONTROLLER.md`](KONTROLLER.md) dosyasına bir satır eklenir.
-Commit ve push elle yapılır. Web sayfası "son güncelleme" (`surum`, döküm tarihi) ile "son kontrol"
+`docs/manifest.json`, `docs/il/` ve `KONTROLLER.md` otomatik commit edilir ve ardından `git push` çalıştırılır.
+Push başarısız olursa betik hata ile sonlanır; yerel commit korunur ve `git push` yeniden çalıştırılabilir.
+Veri değişmese de son kontrol tarihi güncellenir ve kontrol geçmişi commit edilir. Aynı gün tekrar
+çalıştırıldığında da kontrol geçmişine yeni satır eklenir. Diğer stage edilmiş dosyalar commit edilmez.
+`YAYIMLAMA=1` modunda commit veya push yapılmaz. Web sayfası "son güncelleme" (`surum`, döküm tarihi) ile "son kontrol"
 (`kontrol`) tarihini manifest'ten gösterir.
 
 Rapor: toplamlar, türe göre sayılar, yeni / çıkan ilçeler, en çok değişen iller ve OSM kimliğine göre yeni,

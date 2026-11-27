@@ -3,7 +3,7 @@
 #   - fark varsa docs/ paketini yenisiyle değiştirir,
 #   - fark yoksa yalnızca docs/manifest.json içindeki "kontrol" tarihini günceller.
 # Her iki durumda da data/yeni/ silinir, rapor data/rapor-<tarih>.txt olarak kalır ve KONTROLLER.md'ye
-# bir satır eklenir. Commit ve push elle yapılır.
+# bir satır eklenir. Veri ve kontrol geçmişi otomatik commit edilir ve push yapılır.
 #
 # Kullanım: sh tools/check_update.sh            (son dökümü indirir)
 #           sh tools/check_update.sh <dosya.pbf> (elde olan dökümü kullanır)
@@ -66,4 +66,11 @@ OZET=$(grep '^Öneriler:' "$RAPOR" | sed 's/^Öneriler: //')
 [ -f KONTROLLER.md ] || printf '%s\n\n%s\n%s\n' "# Veri kontrolleri" \
   "| Kontrol | Döküm | Sonuç | Öneriler |" "|---|---|---|---|" > KONTROLLER.md
 echo "| $BUGUN | $TARIH | $DURUM | $OZET |" >> KONTROLLER.md
-echo "Sonuç: $DURUM. docs/ ve KONTROLLER.md commit edilmeli."
+# Yalnızca üretilen verileri al; önceden stage edilmiş diğer değişiklikleri commit etme.
+git add -A -- docs/manifest.json docs/il KONTROLLER.md
+git commit --only -m "Veri kontrolü: $BUGUN — $DURUM" -- docs/manifest.json docs/il KONTROLLER.md
+git push || {
+  echo "Push başarısız; commit yerelde korundu. Yeniden git push çalıştırın." >&2
+  exit 1
+}
+echo "Sonuç: $DURUM. Veri ve kontrol geçmişi commit edildi ve push yapıldı."
