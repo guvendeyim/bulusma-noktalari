@@ -9,14 +9,13 @@ import sys
 BASE = "https://download.geofabrik.de/europe/turkey/"
 
 
-def fetch(url, target):
+def fetch(url, target, progress=False):
     result = subprocess.run([
-        "curl", "--fail", "--location", "--show-error", "--silent",
+        "curl", "--fail", "--location", "--show-error",
+        "--progress-bar" if progress else "--silent",
         "--connect-timeout", "15", "--speed-limit", "1024", "--speed-time", "60",
         "--output", str(target), "--write-out", "%{http_code} %{url_effective}", url,
-    ], capture_output=True, text=True)
-    if result.stderr:
-        print(result.stderr.strip(), file=sys.stderr)
+    ], stdout=subprocess.PIPE, text=True)
     status, _, effective = result.stdout.partition(" ")
     return result.returncode, status, effective
 
@@ -28,7 +27,7 @@ def download(target):
     try:
         for attempt in range(4):
             print(f"Döküm indiriliyor: {url}", file=sys.stderr, flush=True)
-            code, status, effective = fetch(url, partial)
+            code, status, effective = fetch(url, partial, progress=True)
             if code == 0:
                 break
             match = re.fullmatch(re.escape(BASE) + r"turkey-(\d{6})\.osm\.pbf", effective)

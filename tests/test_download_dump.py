@@ -15,7 +15,7 @@ class DownloadTests(unittest.TestCase):
         calls = []
         payload = b"example PBF payload"
 
-        def fetch(url, target):
+        def fetch(url, target, progress=False):
             calls.append(url)
             if url.endswith(".md5"):
                 target.write_text(("0" * 32 if bad_md5 else hashlib.md5(payload).hexdigest()) + "  dump.pbf\n")
