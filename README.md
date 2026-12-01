@@ -33,7 +33,7 @@ Koordinat sırası GeoJSON kuralıyla **boylam, enlem**dir. `ad` boş (`null`) o
 ## Yeniden üretme
 
 ```bash
-python3 -m venv .venv && .venv/bin/pip install osmium shapely pyproj
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 mkdir -p data && python3 tools/download_dump.py data/turkey-latest.osm.pbf
 .venv/bin/python tools/osm_extract.py data/turkey-latest.osm.pbf data/bulusma_onerileri.sqlite
 python3 tools/build_package.py data/bulusma_onerileri.sqlite docs <dokum-tarihi>
