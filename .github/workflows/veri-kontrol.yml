@@ -1,0 +1,39 @@
+name: Veri kontrolü
+
+on:
+  schedule:
+    - cron: "0 3 * * *"   # her gün 03:00 UTC (~06:00 TR)
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: veri-kontrol
+  cancel-in-progress: false
+
+jobs:
+  kontrol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: true
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Bağımlılıkları kur
+        run: pip install -r requirements.txt
+
+      - name: Git kullanıcısını ayarla
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Veri kontrolünü çalıştır
+        env:
+          PY: python3
+        run: sh tools/check_update.sh
