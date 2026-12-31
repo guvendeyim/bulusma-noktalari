@@ -5,8 +5,15 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import time
 
 BASE = "https://download.geofabrik.de/europe/turkey/"
+
+# curl exit codes for a failed/aborted connection (not an HTTP-level response),
+# e.g. transient blips between a CI runner and the server. Retried with backoff;
+# an HTTP-level failure (404, etc.) is handled separately by the caller.
+CONNECTION_ERROR_CODES = {6, 7, 28, 35, 52, 56}
+RETRY_DELAYS = (10, 30, 60)
 
 
 def fetch(url, target, progress=False):
@@ -20,6 +27,17 @@ def fetch(url, target, progress=False):
     return result.returncode, status, effective
 
 
+def fetch_with_retries(url, target, progress=False):
+    code, status, effective = fetch(url, target, progress=progress)
+    for delay in RETRY_DELAYS:
+        if code not in CONNECTION_ERROR_CODES:
+            break
+        print(f"UYARI: bağlantı hatası (curl {code}); {delay} sn sonra yeniden denenecek.", file=sys.stderr)
+        time.sleep(delay)
+        code, status, effective = fetch(url, target, progress=progress)
+    return code, status, effective
+
+
 def download(target):
     partial = target.with_name(target.name + ".part")
     checksum = target.with_name(target.name + ".md5.part")
@@ -27,7 +45,7 @@ def download(target):
     try:
         for attempt in range(4):
             print(f"Döküm indiriliyor: {url}", file=sys.stderr, flush=True)
-            code, status, effective = fetch(url, partial, progress=True)
+            code, status, effective = fetch_with_retries(url, partial, progress=True)
             if code == 0:
                 break
             match = re.fullmatch(re.escape(BASE) + r"turkey-(\d{6})\.osm\.pbf", effective)
@@ -38,7 +56,7 @@ def download(target):
             print(f"UYARI: {date} dökümü sunucuda yok; {previous} deneniyor.", file=sys.stderr)
             url = BASE + f"turkey-{previous:%y%m%d}.osm.pbf"
         # Use the resolved dated URL so a daily latest change cannot mix two dumps.
-        code, status, _ = fetch(effective + ".md5", checksum)
+        code, status, _ = fetch_with_retries(effective + ".md5", checksum)
         if code:
             raise RuntimeError(f"MD5 indirilemedi (HTTP {status}, curl {code})")
         fields = checksum.read_text().split()

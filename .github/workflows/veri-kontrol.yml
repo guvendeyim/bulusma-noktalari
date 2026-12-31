@@ -2,7 +2,7 @@ name: Veri kontrolü
 
 on:
   schedule:
-    - cron: "0 3 * * *"   # her gün 03:00 UTC (~06:00 TR)
+    - cron: "17 3 * * *"   # her gün ~03:17 UTC (~06:17 TR); tam saatte GitHub gecikmesi olabilir
   workflow_dispatch: {}
 
 permissions:

@@ -31,7 +31,7 @@ class DownloadTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "dump.pbf"
             target.write_bytes(b"existing")
-            with patch.object(module, "fetch", side_effect=fetch):
+            with patch.object(module, "fetch", side_effect=fetch), patch.object(module.time, "sleep"):
                 if failure or bad_md5 or missing > 3:
                     with self.assertRaises(RuntimeError):
                         module.download(target)
@@ -53,8 +53,39 @@ class DownloadTests(unittest.TestCase):
     def test_fallback_is_bounded(self):
         self.assertEqual(len(self.run_download(missing=4)), 4)
 
-    def test_network_failure_does_not_fallback(self):
-        self.assertEqual(len(self.run_download(failure=(28, "000"))), 1)
+    def test_connection_failure_retries_then_gives_up_without_fallback(self):
+        # 28 (timeout) is a connection-class curl code: retried with backoff, but a
+        # persistent failure still must not fall back to the previous day's dump.
+        self.assertEqual(len(self.run_download(failure=(28, "000"))), 1 + len(module.RETRY_DELAYS))
+
+    def test_http_failure_does_not_retry_or_fallback(self):
+        # A non-connection curl failure (e.g. a 500) is not in CONNECTION_ERROR_CODES,
+        # so it must fail fast with a single attempt.
+        self.assertEqual(len(self.run_download(failure=(22, "500"))), 1)
+
+    def test_connection_failure_recovers_within_retry_budget(self):
+        calls = []
+        payload = b"example PBF payload"
+        attempts_before_success = len(module.RETRY_DELAYS)  # exhausts all but the last retry
+
+        def fetch(url, target, progress=False):
+            calls.append(url)
+            if url.endswith(".md5"):
+                target.write_text(hashlib.md5(payload).hexdigest() + "  dump.pbf\n")
+                return 0, "200", url
+            effective = url.replace("latest", "261122")
+            if len([c for c in calls if not c.endswith(".md5")]) <= attempts_before_success:
+                return 28, "000", effective
+            target.write_bytes(payload)
+            return 0, "200", effective
+
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "dump.pbf"
+            target.write_bytes(b"existing")
+            with patch.object(module, "fetch", side_effect=fetch), patch.object(module.time, "sleep") as sleep:
+                module.download(target)
+            self.assertEqual(target.read_bytes(), payload)
+            self.assertEqual(sleep.call_count, attempts_before_success)
 
     def test_bad_checksum_preserves_existing_file(self):
         self.run_download(bad_md5=True)
